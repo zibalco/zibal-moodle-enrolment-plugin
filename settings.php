@@ -24,7 +24,13 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+// Payment log page: Site administration > Reports > Zibal payment logs.
+$ADMIN->add('reports', new admin_externalpage('enrolziballogs', get_string('logs', 'enrol_zibal'),
+    new moodle_url('/enrol/zibal/logs.php'), 'enrol/zibal:viewlogs'));
+
 if ($ADMIN->fulltree) {
+    $settings->add(new admin_setting_heading('enrol_zibal_logslink', '',
+        html_writer::link(new moodle_url('/enrol/zibal/logs.php'), get_string('logs', 'enrol_zibal'))));
 
     //--- settings ------------------------------------------------------------------------------------------
     $settings->add(new admin_setting_heading('enrol_zibal_settings', '', get_string('pluginname_desc', 'enrol_zibal')));
@@ -32,8 +38,10 @@ if ($ADMIN->fulltree) {
     $settings->add(new admin_setting_configtext('enrol_zibal/merchant_id',
                    get_string('merchant_id', 'enrol_zibal'),
                    'Copy API Login ID from merchant account & paste here', '', PARAM_RAW));;
+    // SEC-003: production mode is the default; test mode (merchant "zibal") must be chosen explicitly.
     $settings->add(new admin_setting_configcheckbox('enrol_zibal/checkproductionmode',
-                   get_string('checkproductionmode', 'enrol_zibal'), '', 0));
+                   get_string('checkproductionmode', 'enrol_zibal'),
+                   get_string('checkproductionmode_desc', 'enrol_zibal'), 1));
 
     $settings->add(new admin_setting_configcheckbox('enrol_zibal/mailstudents', get_string('mailstudents', 'enrol_zibal'), '', 0));
 
@@ -46,6 +54,14 @@ if ($ADMIN->fulltree) {
         ENROL_EXT_REMOVED_SUSPENDNOROLES => get_string('extremovedsuspendnoroles', 'enrol'),
         ENROL_EXT_REMOVED_UNENROL        => get_string('extremovedunenrol', 'enrol'),
     );
+    // L6: how long payment log rows are kept (deleted by the scheduled task cleanup_logs).
+    $retention = array(0 => get_string('logretentionforever', 'enrol_zibal'));
+    foreach (array(30, 90, 180, 365, 730, 1095, 1825) as $d) {
+        $retention[$d] = get_string('numdays', '', $d);
+    }
+    $settings->add(new admin_setting_configselect('enrol_zibal/logretention',
+        get_string('logretention', 'enrol_zibal'), get_string('logretention_desc', 'enrol_zibal'), 365, $retention));
+
     $settings->add(new admin_setting_configselect('enrol_zibal/expiredaction', get_string('expiredaction', 'enrol_zibal'), get_string('expiredaction_help', 'enrol_zibal'), ENROL_EXT_REMOVED_SUSPENDNOROLES, $options));
 
     //--- enrol instance defaults ----------------------------------------------------------------------------

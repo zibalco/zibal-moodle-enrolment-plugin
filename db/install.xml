@@ -34,5 +34,36 @@
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
       </KEYS>
     </TABLE>
+    <TABLE NAME="enrol_zibal_log" COMMENT="Zibal payment log: one row per logged step of a payment">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="action" TYPE="char" LENGTH="50" NOTNULL="true" SEQUENCE="false" COMMENT="What happened, e.g. request, verify"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="instanceid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="attemptid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="enrol_zibal.id of the payment attempt"/>
+        <FIELD NAME="trackid" TYPE="char" LENGTH="32" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="amount" TYPE="int" LENGTH="18" NOTNULL="false" SEQUENCE="false" COMMENT="Rials"/>
+        <FIELD NAME="result" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="Zibal result code"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="Zibal status code"/>
+        <FIELD NAME="message" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="cardnumber" TYPE="char" LENGTH="32" NOTNULL="false" SEQUENCE="false" COMMENT="Masked card number as returned by Zibal"/>
+        <FIELD NAME="refnumber" TYPE="char" LENGTH="64" NOTNULL="false" SEQUENCE="false" COMMENT="Zibal refNumber"/>
+        <FIELD NAME="paidat" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false" COMMENT="Zibal paidAt (ISO date)"/>
+        <FIELD NAME="createdat" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false" COMMENT="Zibal createdAt (ISO date, inquiry only)"/>
+        <FIELD NAME="httpcode" TYPE="int" LENGTH="4" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="response" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Raw body received by curl from Zibal"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="timecreated" UNIQUE="false" FIELDS="timecreated"/>
+        <INDEX NAME="trackid" UNIQUE="false" FIELDS="trackid"/>
+        <INDEX NAME="userid" UNIQUE="false" FIELDS="userid"/>
+        <INDEX NAME="courseid" UNIQUE="false" FIELDS="courseid"/>
+      </INDEXES>
+    </TABLE>
   </TABLES>
 </XMLDB>

@@ -25,7 +25,8 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$plugin->version   = 2020100900;        // The current plugin version (Date: YYYYMMDDXX)
-$plugin->requires  = 2015050500;        // Requires this Moodle version
-$plugin->component = 'enrol_zibal';    // Full name of the plugin (used for diagnostics)
-$plugin->cron      = 60;
+$plugin->version   = 2026122700;        // The current plugin version (Date: YYYYMMDDXX).
+$plugin->requires  = 2020061500;        // Moodle 3.9.0 (LTS) or later.
+$plugin->supported = [39, 503];         // Tested on every Moodle branch from 3.9 to 5.3 (PHP 7.2 to 8.4, 8.5 best effort).
+$plugin->component = 'enrol_zibal';     // Full name of the plugin (used for diagnostics).
+$plugin->release   = '2.1.0';

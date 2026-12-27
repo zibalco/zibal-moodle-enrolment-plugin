@@ -51,6 +51,16 @@ $capabilities = array(
         )
     ),
 
+    // View the Zibal payment log (contains personal data: user, IP, amounts).
+    'enrol/zibal:viewlogs' => array(
+        'riskbitmask' => RISK_PERSONAL,
+        'captype' => 'read',
+        'contextlevel' => CONTEXT_SYSTEM,
+        'archetypes' => array(
+            'manager' => CAP_ALLOW,
+        )
+    ),
+
     'enrol/zibal:unenrolself' => array(
         'captype' => 'write',
         'contextlevel' => CONTEXT_COURSE,

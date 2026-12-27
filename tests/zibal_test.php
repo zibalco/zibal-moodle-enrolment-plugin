@@ -23,43 +23,50 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-defined('MOODLE_INTERNAL') || die();
+namespace enrol_zibal;
 
+/**
+ * Tests of the Zibal enrolment plugin (expiry sync and scheduled tasks).
+ *
+ * Namespaced test class whose name matches the file name, as PHPUnit in Moodle 4.5-5.3 expects.
+ *
+ * @covers \enrol_zibal_plugin
+ */
+#[\PHPUnit\Framework\Attributes\CoversClass(\enrol_zibal_plugin::class)]
+final class zibal_test extends \advanced_testcase {
 
-class enrol_zibal_testcase extends advanced_testcase {
-
-    protected function enable_plugin() {
+    protected function enable_plugin(): void {
         $enabled = enrol_get_plugins(true);
         $enabled['zibal'] = true;
         $enabled = array_keys($enabled);
         set_config('enrol_plugins_enabled', implode(',', $enabled));
     }
 
-    protected function disable_plugin() {
+    protected function disable_plugin(): void {
         $enabled = enrol_get_plugins(true);
         unset($enabled['zibal']);
         $enabled = array_keys($enabled);
         set_config('enrol_plugins_enabled', implode(',', $enabled));
     }
 
-    public function test_basics() {
+    public function test_basics(): void {
         $this->assertFalse(enrol_is_enabled('zibal'));
         $plugin = enrol_get_plugin('zibal');
-        $this->assertInstanceOf('enrol_zibal_plugin', $plugin);
+        $this->assertInstanceOf(\enrol_zibal_plugin::class, $plugin);
         $this->assertEquals(ENROL_EXT_REMOVED_SUSPENDNOROLES, get_config('enrol_zibal', 'expiredaction'));
     }
 
-    public function test_sync_nothing() {
+    public function test_sync_nothing(): void {
         $this->resetAfterTest();
 
         $this->enable_plugin();
         $zibalplugin = enrol_get_plugin('zibal');
 
         // Just make sure the sync does not throw any errors when nothing to do.
-        $zibalplugin->sync(new null_progress_trace());
+        $zibalplugin->sync(new \null_progress_trace());
     }
 
-    public function test_expired() {
+    public function test_expired(): void {
         global $DB;
         $this->resetAfterTest();
 
@@ -70,7 +77,7 @@ class enrol_zibal_testcase extends advanced_testcase {
         $this->assertNotEmpty($manualplugin);
 
         $now = time();
-        $trace = new null_progress_trace();
+        $trace = new \null_progress_trace();
         $this->enable_plugin();
 
 
@@ -90,8 +97,8 @@ class enrol_zibal_testcase extends advanced_testcase {
 
         $course1 = $this->getDataGenerator()->create_course();
         $course2 = $this->getDataGenerator()->create_course();
-        $context1 = context_course::instance($course1->id);
-        $context2 = context_course::instance($course2->id);
+        $context1 = \context_course::instance($course1->id);
+        $context2 = \context_course::instance($course2->id);
 
         $data = array('roleid'=>$studentrole->id, 'courseid'=>$course1->id);
         $id = $zibalplugin->add_instance($course1, $data);
@@ -167,5 +174,57 @@ class enrol_zibal_testcase extends advanced_testcase {
         $this->assertEquals(5, $DB->count_records('role_assignments'));
         $this->assertEquals(4, $DB->count_records('role_assignments', array('roleid'=>$studentrole->id)));
         $this->assertEquals(1, $DB->count_records('role_assignments', array('roleid'=>$teacherrole->id)));
+    }
+
+    /**
+     * COMPAT-004: the expiry scheduled task runs the same sync as cron did.
+     */
+    public function test_process_expirations_task(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->enable_plugin();
+        $plugin = enrol_get_plugin('zibal');
+        $studentrole = $DB->get_record('role', array('shortname' => 'student'));
+        $user = $this->getDataGenerator()->create_user();
+        $course = $this->getDataGenerator()->create_course();
+        $instance = $DB->get_record('enrol', array('id' => $plugin->add_instance($course,
+            array('roleid' => $studentrole->id))));
+        $plugin->enrol_user($instance, $user->id, $studentrole->id, 0, time() - 60);
+        $plugin->set_config('expiredaction', ENROL_EXT_REMOVED_UNENROL);
+
+        $task = new \enrol_zibal\task\process_expirations();
+        $this->assertNotEmpty($task->get_name());
+        ob_start();
+        $task->execute();
+        ob_end_clean();
+        $this->assertFalse($DB->record_exists('user_enrolments', array('enrolid' => $instance->id, 'userid' => $user->id)));
+    }
+
+    /**
+     * L6: the log cleanup task deletes only rows older than the retention setting, and nothing when it is 0.
+     */
+    public function test_cleanup_logs_task(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $old = (object) array('timecreated' => time() - 40 * DAYSECS, 'action' => 'request', 'userid' => 0,
+            'courseid' => 0, 'instanceid' => 0, 'attemptid' => 0);
+        $new = (object) array('timecreated' => time() - 5 * DAYSECS, 'action' => 'paid', 'userid' => 0,
+            'courseid' => 0, 'instanceid' => 0, 'attemptid' => 0);
+        $oldid = $DB->insert_record('enrol_zibal_log', $old);
+        $newid = $DB->insert_record('enrol_zibal_log', $new);
+        $task = new \enrol_zibal\task\cleanup_logs();
+
+        set_config('logretention', 0, 'enrol_zibal');
+        ob_start();
+        $task->execute();
+        ob_end_clean();
+        $this->assertTrue($DB->record_exists('enrol_zibal_log', array('id' => $oldid)));
+
+        set_config('logretention', 30, 'enrol_zibal');
+        ob_start();
+        $task->execute();
+        ob_end_clean();
+        $this->assertFalse($DB->record_exists('enrol_zibal_log', array('id' => $oldid)));
+        $this->assertTrue($DB->record_exists('enrol_zibal_log', array('id' => $newid)));
     }
 }

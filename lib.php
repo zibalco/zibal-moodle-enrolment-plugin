@@ -305,10 +305,8 @@ class enrol_zibal_plugin extends enrol_plugin {
         return $actions;
     }
 
-    public function cron() {
-        $trace = new text_progress_trace();
-        $this->process_expirations($trace);
-    }
+    // COMPAT-004: the old cron() was removed; expirations run in the scheduled task
+    // \enrol_zibal\task\process_expirations (db/tasks.php).
 
     /**
      * Execute synchronisation.
@@ -341,4 +339,103 @@ class enrol_zibal_plugin extends enrol_plugin {
         $context = context_course::instance($instance->courseid);
         return has_capability('enrol/zibal:config', $context);
     }
+}
+
+/**
+ * Writes one row to the Zibal payment log (table enrol_zibal_log).
+ *
+ * Only the whitelisted keys below are stored, so secrets such as the merchant code
+ * can never end up in the log by accident. Never throws: a logging problem must not break a payment.
+ *
+ * @param string $action short name of the step, e.g. 'request', 'verify'
+ * @param array $data optional keys: userid, courseid, instanceid, attemptid, trackid, amount, result, status, message,
+ *                    cardnumber, refnumber, paidat, createdat, httpcode, response
+ * @return int|false id of the new log row, or false on failure
+ */
+function enrol_zibal_log($action, array $data = array()) {
+    global $DB, $USER;
+    try {
+        $row = new stdClass();
+        $row->timecreated = time();
+        $row->action      = core_text::substr(clean_param((string) $action, PARAM_ALPHANUMEXT), 0, 50);
+        $row->userid      = isset($data['userid']) ? (int) $data['userid'] : (isset($USER->id) ? (int) $USER->id : 0);
+        foreach (array('courseid', 'instanceid', 'attemptid') as $field) {
+            $row->$field = isset($data[$field]) ? (int) $data[$field] : 0;
+        }
+        $row->trackid = isset($data['trackid']) ? core_text::substr(clean_param((string) $data['trackid'], PARAM_ALPHANUM), 0, 32) : null;
+        $row->amount  = isset($data['amount']) ? (int) $data['amount'] : null;
+        $row->result  = isset($data['result']) ? core_text::substr((string) $data['result'], 0, 20) : null;
+        $row->status  = isset($data['status']) ? core_text::substr((string) $data['status'], 0, 20) : null;
+        $row->message = isset($data['message']) ? core_text::substr((string) $data['message'], 0, 1000) : null;
+        $row->cardnumber = isset($data['cardnumber']) ? core_text::substr((string) $data['cardnumber'], 0, 32) : null;
+        $row->refnumber  = isset($data['refnumber']) ? core_text::substr((string) $data['refnumber'], 0, 64) : null;
+        $row->paidat     = isset($data['paidat']) ? core_text::substr((string) $data['paidat'], 0, 40) : null;
+        $row->createdat  = isset($data['createdat']) ? core_text::substr((string) $data['createdat'], 0, 40) : null;
+        $row->httpcode   = isset($data['httpcode']) ? (int) $data['httpcode'] : null;
+        $row->response   = isset($data['response']) ? core_text::substr((string) $data['response'], 0, 8000) : null;
+        return $DB->insert_record('enrol_zibal_log', $row);
+    } catch (Exception $e) {
+        debugging('enrol_zibal: could not write payment log: ' . $e->getMessage(), DEBUG_DEVELOPER);
+        return false;
+    }
+}
+
+/**
+ * Logs one call to the Zibal API together with what curl actually received.
+ *
+ * Uses the raw answer stored by postToZibal() in $GLOBALS['enrol_zibal_last_http'] (body, HTTP code, curl error)
+ * and copies the Zibal fields (a 'message' given in $data is kept and Zibal's text is appended) from the decoded answer: result, message (exact text), status, trackId, amount,
+ * cardNumber (masked by Zibal), refNumber, paidAt, createdAt. The merchant code is never part of a Zibal answer.
+ *
+ * @param string $action log action, e.g. 'request', 'verify_error', 'inquiry', 'paid'
+ * @param array $data base data (userid, courseid, instanceid, attemptid, trackid, amount)
+ * @param mixed $res decoded Zibal answer (object) or null when nothing usable was received
+ * @return int|false
+ */
+function enrol_zibal_log_api($action, array $data, $res) {
+    $http = isset($GLOBALS['enrol_zibal_last_http']) ? $GLOBALS['enrol_zibal_last_http'] : array();
+    $ownmessage = isset($data['message']) ? (string) $data['message'] : '';
+    $data['httpcode'] = isset($http['httpcode']) ? $http['httpcode'] : null;
+    $data['response'] = isset($http['body']) ? $http['body'] : null;
+    if (is_object($res)) {
+        $map = array('result' => 'result', 'message' => 'message', 'status' => 'status', 'trackId' => 'trackid',
+            'amount' => 'amount', 'cardNumber' => 'cardnumber', 'refNumber' => 'refnumber',
+            'paidAt' => 'paidat', 'createdAt' => 'createdat');
+        foreach ($map as $from => $to) {
+            if (isset($res->$from) && !is_object($res->$from) && !is_array($res->$from)) {
+                $data[$to] = $res->$from;
+            }
+        }
+    } else {
+        // Nothing usable from Zibal: keep the exact curl error (timeout, DNS, TLS...) as the message.
+        $err = isset($http['curlerror']) ? trim($http['curlerror']) : '';
+        $data['message'] = $err !== '' ? 'curl: ' . $err : 'Unreadable answer from Zibal';
+    }
+    // Our own explanation first, then Zibal's exact text.
+    if ($ownmessage !== '') {
+        $data['message'] = $ownmessage . (isset($data['message']) && $data['message'] !== '' ? ' | Zibal: ' . $data['message'] : '');
+    }
+
+    // The raw curl answer is kept only for errors (our error actions, or any Zibal result other than 100).
+    $erroractions = array('request_error', 'verify_error', 'inquiry_error', 'amount_mismatch', 'enrol_failed');
+    $iserror = in_array($action, $erroractions, true) || (is_object($res) && isset($res->result) && (int) $res->result !== 100);
+    if (!$iserror) {
+        unset($data['response']);
+    }
+
+    // Zibal sends "-" (or nothing) when it has no card number / reference number (e.g. test mode):
+    // store NULL then, so the logs page can say "not sent by Zibal" instead of showing a fake value.
+    foreach (array('cardnumber', 'refnumber', 'paidat', 'createdat') as $f) {
+        if (isset($data[$f]) && in_array(trim((string) $data[$f]), array('', '-'), true)) {
+            $data[$f] = null;
+        }
+    }
+
+    // Successful payment: only trackId, amount, paidAt, masked card number and reference number
+    // (plus who/which course, so the row can be found).
+    if ($action === 'paid') {
+        $data = array_intersect_key($data, array_flip(array('userid', 'courseid', 'instanceid', 'attemptid',
+            'trackid', 'amount', 'paidat', 'cardnumber', 'refnumber')));
+    }
+    return enrol_zibal_log($action, $data);
 }

@@ -70,5 +70,60 @@ function xmldb_enrol_zibal_upgrade($oldversion) {
     // Moodle v2.9.0 release upgrade line.
     // Put any upgrade step following this.
 
+    if ($oldversion < 2026122000) {
+        // Payment log table (same definition as db/install.xml).
+        $table = new xmldb_table('enrol_zibal_log');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('action', XMLDB_TYPE_CHAR, '50', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('instanceid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('attemptid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('trackid', XMLDB_TYPE_CHAR, '32', null, null, null, null);
+        $table->add_field('amount', XMLDB_TYPE_INTEGER, '18', null, null, null, null);
+        $table->add_field('result', XMLDB_TYPE_CHAR, '20', null, null, null, null);
+        $table->add_field('status', XMLDB_TYPE_CHAR, '20', null, null, null, null);
+        $table->add_field('message', XMLDB_TYPE_TEXT, null, null, null, null, null);
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, array('id'));
+        $table->add_index('timecreated', XMLDB_INDEX_NOTUNIQUE, array('timecreated'));
+        $table->add_index('trackid', XMLDB_INDEX_NOTUNIQUE, array('trackid'));
+        $table->add_index('userid', XMLDB_INDEX_NOTUNIQUE, array('userid'));
+        $table->add_index('courseid', XMLDB_INDEX_NOTUNIQUE, array('courseid'));
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+        upgrade_plugin_savepoint(true, 2026122000, 'enrol', 'zibal');
+    }
+
+    if ($oldversion < 2026122001) {
+        // Payment log: Zibal response details (masked card, reference number, dates, raw curl answer).
+        $table = new xmldb_table('enrol_zibal_log');
+        $fields = array(
+            new xmldb_field('cardnumber', XMLDB_TYPE_CHAR, '32', null, null, null, null, 'message'),
+            new xmldb_field('refnumber', XMLDB_TYPE_CHAR, '64', null, null, null, null, 'cardnumber'),
+            new xmldb_field('paidat', XMLDB_TYPE_CHAR, '40', null, null, null, null, 'refnumber'),
+            new xmldb_field('createdat', XMLDB_TYPE_CHAR, '40', null, null, null, null, 'paidat'),
+            new xmldb_field('httpcode', XMLDB_TYPE_INTEGER, '4', null, null, null, null, 'createdat'),
+            new xmldb_field('response', XMLDB_TYPE_TEXT, null, null, null, null, null, 'httpcode'),
+        );
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026122001, 'enrol', 'zibal');
+    }
+
+    if ($oldversion < 2026122300) {
+        // The payment log no longer keeps the user's IP address: drop the column and every IP stored in it.
+        $table = new xmldb_table('enrol_zibal_log');
+        $field = new xmldb_field('ip');
+        if ($dbman->table_exists($table) && $dbman->field_exists($table, $field)) {
+            $dbman->drop_field($table, $field);
+        }
+        upgrade_plugin_savepoint(true, 2026122300, 'enrol', 'zibal');
+    }
+
     return true;
 }

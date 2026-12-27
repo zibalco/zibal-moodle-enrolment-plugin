@@ -1,0 +1,4 @@
+# HARD-005: PHP/web-server error logs must never be committed or shipped.
+error_log
+error.txt
+*.log

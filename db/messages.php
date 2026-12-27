@@ -19,7 +19,7 @@
  *
  * @package    enrol_zibal
  * @copyright  2020 Zibal<zibal.ir>
- * @author     Yahya Kangi
+ * @author     Zibal
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
