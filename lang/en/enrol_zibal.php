@@ -24,6 +24,7 @@
 
 $string['assignrole'] = 'Assign role';
 $string['merchant_id'] = 'Merchant account merchant_id';
+$string['merchant_id_desc'] = 'Your gateway (merchant) code from the Zibal panel. For testing, untick the production mode setting below.';
 $string['checkproductionmode'] = 'Production mode (real payments)';
 $string['checkproductionmode_desc'] = 'Enabled by default. Untick only to use Zibal test mode (merchant "zibal"): in test mode no real money is taken and every payment succeeds, so anyone can enrol for free. Never leave test mode on in a live site.';
 $string['paymentnotfound'] = 'This payment was not started by you on this site, or it has already been processed.';

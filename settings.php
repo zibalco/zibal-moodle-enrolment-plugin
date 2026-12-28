@@ -37,7 +37,7 @@ if ($ADMIN->fulltree) {
 
     $settings->add(new admin_setting_configtext('enrol_zibal/merchant_id',
                    get_string('merchant_id', 'enrol_zibal'),
-                   'Copy API Login ID from merchant account & paste here', '', PARAM_RAW));;
+                   get_string('merchant_id_desc', 'enrol_zibal'), '', PARAM_RAW));
     // SEC-003: production mode is the default; test mode (merchant "zibal") must be chosen explicitly.
     $settings->add(new admin_setting_configcheckbox('enrol_zibal/checkproductionmode',
                    get_string('checkproductionmode', 'enrol_zibal'),
@@ -76,7 +76,7 @@ if ($ADMIN->fulltree) {
     $settings->add(new admin_setting_configtext('enrol_zibal/cost', get_string('cost', 'enrol_zibal'), '', 0, PARAM_FLOAT, 4));
 
     $zibalcurrencies = enrol_get_plugin('zibal')->get_currencies();
-    $settings->add(new admin_setting_configselect('enrol_zibal/currency', get_string('currency', 'enrol_zibal'), '', 'USD', $zibalcurrencies));
+    $settings->add(new admin_setting_configselect('enrol_zibal/currency', get_string('currency', 'enrol_zibal'), '', 'IRR', $zibalcurrencies)); // COMPAT-007: Zibal takes Rials.
 
     if (!during_initial_install()) {
         $options = get_default_enrol_roles(context_system::instance());
